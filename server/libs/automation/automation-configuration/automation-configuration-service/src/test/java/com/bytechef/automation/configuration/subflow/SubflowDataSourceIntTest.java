@@ -115,6 +115,17 @@ class SubflowDataSourceIntTest {
                 .containsExactly(new SubflowEntry(callableProjectWorkflow.getUuidAsString(), "project > callable"));
     }
 
+    @Test
+    void testGetSubWorkflowsExcludesDataSyncWorkflows() {
+        ProjectWorkflow callableProjectWorkflow = addCallableWorkflow("callable", ProjectWorkflowType.WORKFLOW);
+
+        addCallableWorkflow("dataSync", ProjectWorkflowType.DATA_SYNC);
+
+        assertThat(
+            subflowDataSource.getSubWorkflows(PlatformType.AUTOMATION, WorkflowConstants.NEW_WORKFLOW_CALL, null))
+                .containsExactly(new SubflowEntry(callableProjectWorkflow.getUuidAsString(), "project > callable"));
+    }
+
     private ProjectWorkflow addCallableWorkflow(String label, ProjectWorkflowType projectWorkflowType) {
         Workflow workflow = workflowService.create(
             CALLABLE_WORKFLOW_DEFINITION.formatted(label), Workflow.Format.JSON, Workflow.SourceType.JDBC);

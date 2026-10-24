@@ -30,6 +30,7 @@ import com.bytechef.atlas.configuration.domain.WorkflowTask;
 import com.bytechef.atlas.configuration.service.WorkflowService;
 import com.bytechef.automation.configuration.domain.Project;
 import com.bytechef.automation.configuration.domain.ProjectWorkflow;
+import com.bytechef.automation.configuration.domain.ProjectWorkflowType;
 import com.bytechef.automation.configuration.service.ProjectService;
 import com.bytechef.automation.configuration.service.ProjectWorkflowService;
 import com.bytechef.commons.util.MapUtils;
@@ -175,6 +176,8 @@ class SubflowDataSourceTest {
     void testGetSubWorkflowsReturnsCallableWorkflows() {
         ProjectWorkflow projectWorkflow = mock(ProjectWorkflow.class);
 
+        when(projectWorkflow.getType()).thenReturn(ProjectWorkflowType.WORKFLOW);
+
         when(projectWorkflow.getWorkflowId()).thenReturn(WORKFLOW_ID);
         when(projectWorkflow.getProjectId()).thenReturn(1L);
         when(projectWorkflow.getUuidAsString()).thenReturn(WORKFLOW_UUID);
@@ -215,6 +218,7 @@ class SubflowDataSourceTest {
         ProjectWorkflow projectWorkflow = mock(ProjectWorkflow.class);
 
         when(projectWorkflow.getWorkflowId()).thenReturn("disabled-workflow-id");
+        when(projectWorkflow.getType()).thenReturn(ProjectWorkflowType.WORKFLOW);
         lenient().when(projectWorkflow.getProjectId())
             .thenReturn(1L);
         lenient().when(projectWorkflow.getUuidAsString())
@@ -248,11 +252,15 @@ class SubflowDataSourceTest {
     void testGetSubWorkflowsFiltersNonCallableWorkflows() {
         ProjectWorkflow callableProjectWorkflow = mock(ProjectWorkflow.class);
 
+        when(callableProjectWorkflow.getType()).thenReturn(ProjectWorkflowType.WORKFLOW);
+
         when(callableProjectWorkflow.getWorkflowId()).thenReturn("callable-workflow-id");
         when(callableProjectWorkflow.getProjectId()).thenReturn(1L);
         when(callableProjectWorkflow.getUuidAsString()).thenReturn("callable-uuid");
 
         ProjectWorkflow nonCallableProjectWorkflow = mock(ProjectWorkflow.class);
+
+        when(nonCallableProjectWorkflow.getType()).thenReturn(ProjectWorkflowType.WORKFLOW);
 
         when(nonCallableProjectWorkflow.getWorkflowId()).thenReturn("non-callable-workflow-id");
 
@@ -300,11 +308,15 @@ class SubflowDataSourceTest {
     void testGetSubWorkflowsFiltersBySearch() {
         ProjectWorkflow projectWorkflow1 = mock(ProjectWorkflow.class);
 
+        when(projectWorkflow1.getType()).thenReturn(ProjectWorkflowType.WORKFLOW);
+
         when(projectWorkflow1.getWorkflowId()).thenReturn("wf1");
         when(projectWorkflow1.getProjectId()).thenReturn(1L);
         when(projectWorkflow1.getUuidAsString()).thenReturn("uuid1");
 
         ProjectWorkflow projectWorkflow2 = mock(ProjectWorkflow.class);
+
+        when(projectWorkflow2.getType()).thenReturn(ProjectWorkflowType.WORKFLOW);
 
         when(projectWorkflow2.getWorkflowId()).thenReturn("wf2");
         when(projectWorkflow2.getProjectId()).thenReturn(2L);
@@ -360,6 +372,8 @@ class SubflowDataSourceTest {
     void testGetSubWorkflowsHandlesNullWorkflowLabel() {
         ProjectWorkflow projectWorkflow = mock(ProjectWorkflow.class);
 
+        when(projectWorkflow.getType()).thenReturn(ProjectWorkflowType.WORKFLOW);
+
         when(projectWorkflow.getWorkflowId()).thenReturn(WORKFLOW_ID);
         when(projectWorkflow.getProjectId()).thenReturn(1L);
         when(projectWorkflow.getUuidAsString()).thenReturn(WORKFLOW_UUID);
@@ -396,6 +410,8 @@ class SubflowDataSourceTest {
     @Test
     void testGetSubWorkflowsReturnsAllWithEmptySearch() {
         ProjectWorkflow projectWorkflow = mock(ProjectWorkflow.class);
+
+        when(projectWorkflow.getType()).thenReturn(ProjectWorkflowType.WORKFLOW);
 
         when(projectWorkflow.getWorkflowId()).thenReturn(WORKFLOW_ID);
         when(projectWorkflow.getProjectId()).thenReturn(1L);
