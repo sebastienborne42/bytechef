@@ -1,13 +1,15 @@
 import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
 import {ReactNode} from 'react';
 
-export type ProjectListItemTabType = 'agents' | 'deployments' | 'workflows';
+export type ProjectListItemTabType = 'agents' | 'dataSyncs' | 'deployments' | 'workflows';
 
 interface ProjectListItemTabsProps {
     actions?: ReactNode;
     activeTab: ProjectListItemTabType;
     agentCount?: number;
     agentsContent?: ReactNode;
+    dataSyncCount?: number;
+    dataSyncsContent?: ReactNode;
     deploymentsContent: ReactNode;
     onTabChange: (tab: ProjectListItemTabType) => void;
     workflowCount?: number;
@@ -19,6 +21,8 @@ const ProjectListItemTabs = ({
     activeTab,
     agentCount,
     agentsContent,
+    dataSyncCount,
+    dataSyncsContent,
     deploymentsContent,
     onTabChange,
     workflowCount,
@@ -33,6 +37,10 @@ const ProjectListItemTabs = ({
 
                 {agentCount !== undefined && <TabsTrigger value="agents">Agents ({agentCount})</TabsTrigger>}
 
+                {dataSyncCount !== undefined && (
+                    <TabsTrigger value="dataSyncs">Data Syncs ({dataSyncCount})</TabsTrigger>
+                )}
+
                 <TabsTrigger value="deployments">Deployments</TabsTrigger>
             </TabsList>
 
@@ -46,6 +54,12 @@ const ProjectListItemTabs = ({
         {agentCount !== undefined && (
             <TabsContent className="pt-2" value="agents">
                 {agentsContent}
+            </TabsContent>
+        )}
+
+        {dataSyncCount !== undefined && (
+            <TabsContent className="pt-2" value="dataSyncs">
+                {dataSyncsContent}
             </TabsContent>
         )}
 
