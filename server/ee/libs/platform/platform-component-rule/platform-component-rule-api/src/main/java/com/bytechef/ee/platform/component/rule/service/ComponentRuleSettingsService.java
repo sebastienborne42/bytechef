@@ -18,6 +18,10 @@ import org.jspecify.annotations.Nullable;
  */
 public interface ComponentRuleSettingsService {
 
+    String SETTINGS_CACHE = "com.bytechef.ee.platform.component.rule.service.ComponentRuleSettingsService.settings";
+
+    void deleteWorkspaceOverride(long workspaceId);
+
     ComponentRuleSettings getSettings(@Nullable Long workspaceId);
 
     Optional<ComponentRuleSettings> fetchWorkspaceOverride(@Nullable Long workspaceId);
