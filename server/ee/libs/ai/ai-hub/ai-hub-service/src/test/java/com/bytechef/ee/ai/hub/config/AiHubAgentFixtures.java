@@ -342,7 +342,7 @@ public final class AiHubAgentFixtures {
             new ApiCollectionAgentToolCallbackContributorConfiguration().apiCollectionAgentToolCallbackContributor(
                 availableProvider(apiCollectionToolCallbacksFactory)),
             new ApiConnectorAgentToolCallbackContributorConfiguration().apiConnectorAgentToolCallbackContributor(
-                availableProvider(apiConnectorToolCallbacksFactory)),
+                apiConnectorToolCallbacksFactory),
             new ComponentRuleAgentToolCallbackContributorConfiguration().componentRuleAgentToolCallbackContributor(
                 availableProvider(componentRuleToolCallbacksFactory)),
             new InteractivePickerAgentToolCallbackContributorConfiguration()

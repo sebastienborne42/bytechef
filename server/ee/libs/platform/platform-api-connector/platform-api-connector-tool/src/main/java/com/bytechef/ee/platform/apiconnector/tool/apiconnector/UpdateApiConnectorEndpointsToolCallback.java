@@ -108,6 +108,10 @@ public class UpdateApiConnectorEndpointsToolCallback
                 requireValue(upsert.operation(), "operation"));
         }
 
+        for (EndpointRemoval removal : removals) {
+            openApiSpecificationEditor.removePathWithoutOperations(requireValue(removal.path(), "path"));
+        }
+
         return ApiConnectorResult.of(
             apiConnectorFacade.updateApiConnector(
                 apiConnectorId, null, null, openApiSpecificationEditor.toSpecification(), version));

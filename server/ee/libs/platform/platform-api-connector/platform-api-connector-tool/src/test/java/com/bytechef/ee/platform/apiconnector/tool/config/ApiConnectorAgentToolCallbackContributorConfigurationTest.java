@@ -9,7 +9,6 @@ package com.bytechef.ee.platform.apiconnector.tool.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 import com.bytechef.ai.mcp.server.spi.McpServerToolCallbackContributor;
 import com.bytechef.ai.tool.AgentToolCallbackContributor;
@@ -20,7 +19,6 @@ import com.bytechef.ee.platform.apiconnector.tool.ApiConnectorToolCallbacksFacto
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.tool.ToolCallback;
-import org.springframework.beans.factory.ObjectProvider;
 
 /**
  * @version ee
@@ -41,22 +39,22 @@ class ApiConnectorAgentToolCallbackContributorConfigurationTest {
 
     @Test
     void testAskScopeGetsOnlyTheReadTools() {
-        assertThat(toolNames(contributedToolCallbacks(present(), AgentToolScope.AI_HUB_ASK)))
+        assertThat(toolNames(contributedToolCallbacks(apiConnectorToolCallbacksFactory, AgentToolScope.AI_HUB_ASK)))
             .containsExactlyInAnyOrderElementsOf(READ_TOOL_NAMES);
     }
 
     @Test
     void testBuildScopeGetsTheWriteTools() {
-        assertThat(toolNames(contributedToolCallbacks(present(), AgentToolScope.AI_HUB)))
+        assertThat(toolNames(contributedToolCallbacks(apiConnectorToolCallbacksFactory, AgentToolScope.AI_HUB)))
             .containsExactlyInAnyOrderElementsOf(WRITE_TOOL_NAMES);
     }
 
     @Test
     void testBuildScopeLeavesOutTheGenerationToolWithoutTheGenerationService() {
-        ObjectProvider<ApiConnectorToolCallbacksFactory> provider = providerOf(
-            new ApiConnectorToolCallbacksFactory(mock(ApiConnectorFacade.class), false));
+        ApiConnectorToolCallbacksFactory withoutGenerationToolCallbacksFactory =
+            new ApiConnectorToolCallbacksFactory(mock(ApiConnectorFacade.class), false);
 
-        assertThat(toolNames(contributedToolCallbacks(provider, AgentToolScope.AI_HUB)))
+        assertThat(toolNames(contributedToolCallbacks(withoutGenerationToolCallbacksFactory, AgentToolScope.AI_HUB)))
             .containsExactlyInAnyOrder(
                 "createApiConnector", "getApiConnector", "getApiConnectorGenerationJob", "listApiConnectors",
                 "updateApiConnector", "updateApiConnectorEndpoints");
@@ -64,19 +62,14 @@ class ApiConnectorAgentToolCallbackContributorConfigurationTest {
 
     @Test
     void testOtherScopesGetNothing() {
-        assertThat(contributedToolCallbacks(present(), AgentToolScope.WORKFLOW_BUILDER)).isEmpty();
-        assertThat(contributedToolCallbacks(present(), AgentToolScope.MANAGEMENT_MCP)).isEmpty();
-    }
-
-    @Test
-    void testAbsentFactoryContributesNothing() {
-        assertThat(contributedToolCallbacks(absent(), AgentToolScope.AI_HUB)).isEmpty();
-        assertThat(contributedToolCallbacks(absent(), AgentToolScope.AI_HUB_ASK)).isEmpty();
+        assertThat(contributedToolCallbacks(apiConnectorToolCallbacksFactory, AgentToolScope.WORKFLOW_BUILDER))
+            .isEmpty();
+        assertThat(contributedToolCallbacks(apiConnectorToolCallbacksFactory, AgentToolScope.MANAGEMENT_MCP)).isEmpty();
     }
 
     @Test
     void testOnlyTheListAndCreateToolsArePinned() {
-        List<String> pinnedToolNames = contributedToolCallbacks(present(), AgentToolScope.AI_HUB)
+        List<String> pinnedToolNames = contributedToolCallbacks(apiConnectorToolCallbacksFactory, AgentToolScope.AI_HUB)
             .stream()
             .filter(ContributedToolCallback::pinned)
             .map(ContributedToolCallback::toolCallback)
@@ -88,6 +81,19 @@ class ApiConnectorAgentToolCallbackContributorConfigurationTest {
     }
 
     @Test
+    void testChangesToAnExistingConnectorRequireApproval() {
+        List<String> approvalRequiredToolNames =
+            contributedToolCallbacks(apiConnectorToolCallbacksFactory, AgentToolScope.AI_HUB)
+                .stream()
+                .filter(ContributedToolCallback::approvalRequired)
+                .map(ContributedToolCallback::name)
+                .toList();
+
+        assertThat(approvalRequiredToolNames).containsExactlyInAnyOrder(
+            "updateApiConnector", "updateApiConnectorEndpoints");
+    }
+
+    @Test
     void testManagementMcpServerGetsTheWriteTools() {
         McpServerToolCallbackContributor mcpServerToolCallbackContributor =
             new ApiConnectorToolConfiguration().apiConnectorMcpContributor(apiConnectorToolCallbacksFactory);
@@ -96,34 +102,14 @@ class ApiConnectorAgentToolCallbackContributorConfigurationTest {
             .containsExactlyInAnyOrderElementsOf(WRITE_TOOL_NAMES);
     }
 
-    @SuppressWarnings("unchecked")
-    private static ObjectProvider<ApiConnectorToolCallbacksFactory> absent() {
-        return mock(ObjectProvider.class);
-    }
-
     private static List<ContributedToolCallback> contributedToolCallbacks(
-        ObjectProvider<ApiConnectorToolCallbacksFactory> provider, AgentToolScope agentToolScope) {
+        ApiConnectorToolCallbacksFactory apiConnectorToolCallbacksFactory, AgentToolScope agentToolScope) {
 
         AgentToolCallbackContributor agentToolCallbackContributor =
             new ApiConnectorAgentToolCallbackContributorConfiguration().apiConnectorAgentToolCallbackContributor(
-                provider);
+                apiConnectorToolCallbacksFactory);
 
         return agentToolCallbackContributor.getToolCallbacks(agentToolScope);
-    }
-
-    private ObjectProvider<ApiConnectorToolCallbacksFactory> present() {
-        return providerOf(apiConnectorToolCallbacksFactory);
-    }
-
-    @SuppressWarnings("unchecked")
-    private static ObjectProvider<ApiConnectorToolCallbacksFactory> providerOf(
-        ApiConnectorToolCallbacksFactory apiConnectorToolCallbacksFactory) {
-
-        ObjectProvider<ApiConnectorToolCallbacksFactory> provider = mock(ObjectProvider.class);
-
-        when(provider.getIfAvailable()).thenReturn(apiConnectorToolCallbacksFactory);
-
-        return provider;
     }
 
     private static List<String> toolNames(List<?> toolCallbacks) {
