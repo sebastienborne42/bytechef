@@ -12,6 +12,8 @@ import com.bytechef.ee.platform.apiconnector.configuration.facade.ApiConnectorFa
 import com.bytechef.ee.platform.apiconnector.configuration.facade.ApiConnectorGenerationJobFacade;
 import com.bytechef.ee.platform.apiconnector.tool.ApiConnectorToolCallbacksFactory;
 import com.bytechef.platform.annotation.ConditionalOnEEVersion;
+import java.util.List;
+import org.springframework.ai.tool.ToolCallback;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
@@ -31,7 +33,18 @@ public class ApiConnectorToolConfiguration {
     McpServerToolCallbackContributor apiConnectorMcpContributor(
         ApiConnectorToolCallbacksFactory apiConnectorToolCallbacksFactory) {
 
-        return apiConnectorToolCallbacksFactory::writeToolCallbacks;
+        return new McpServerToolCallbackContributor() {
+
+            @Override
+            public List<ToolCallback> getToolCallbacks() {
+                return apiConnectorToolCallbacksFactory.writeToolCallbacks();
+            }
+
+            @Override
+            public boolean isAdminRequired(String toolName) {
+                return true;
+            }
+        };
     }
 
     @Bean
