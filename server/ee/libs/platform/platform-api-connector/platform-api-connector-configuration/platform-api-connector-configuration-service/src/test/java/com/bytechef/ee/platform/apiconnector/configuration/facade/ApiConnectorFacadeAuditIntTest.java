@@ -5,26 +5,21 @@
  * you may not use this file except in compliance with the Enterprise License.
  */
 
-package com.bytechef.ee.platform.audit.aspect;
+package com.bytechef.ee.platform.apiconnector.configuration.facade;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 import com.bytechef.ee.platform.apiconnector.configuration.audit.ApiConnectorAuditEvents;
+import com.bytechef.ee.platform.apiconnector.configuration.config.ApiConnectorAuditIntTestConfiguration;
+import com.bytechef.ee.platform.apiconnector.configuration.config.ApiConnectorIntTestConfiguration;
 import com.bytechef.ee.platform.apiconnector.configuration.domain.ApiConnector;
-import com.bytechef.ee.platform.apiconnector.configuration.facade.ApiConnectorFacade;
-import com.bytechef.ee.platform.apiconnector.configuration.facade.ApiConnectorFacadeImpl;
-import com.bytechef.ee.platform.apiconnector.configuration.service.ApiConnectorGenerationJobService;
-import com.bytechef.ee.platform.apiconnector.configuration.service.ApiConnectorService;
-import com.bytechef.ee.platform.audit.config.AuditIntTestConfiguration;
+import com.bytechef.ee.platform.apiconnector.configuration.repository.ApiConnectorRepository;
 import com.bytechef.ee.platform.audit.domain.AuditEventFilter;
 import com.bytechef.ee.platform.audit.domain.PersistentAuditEvent;
 import com.bytechef.ee.platform.audit.repository.PersistenceAuditEventRepository;
 import com.bytechef.file.storage.domain.FileEntry;
-import com.bytechef.platform.apiconnector.file.storage.ApiConnectorFileStorage;
+import com.bytechef.file.storage.service.FileStorageService;
+import com.bytechef.platform.security.constant.AuthorityConstants;
 import com.bytechef.test.config.testcontainers.PostgreSQLContainerConfiguration;
 import com.bytechef.test.extension.ObjectMapperSetupExtension;
 import java.util.List;
@@ -34,8 +29,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -43,8 +36,6 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /**
  * @version ee
@@ -52,14 +43,18 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
  * @author Ivica Cardic
  */
 @ExtendWith(ObjectMapperSetupExtension.class)
-@SpringBootTest(classes = AuditIntTestConfiguration.class)
-@ActiveProfiles("testint")
+@SpringBootTest(
+    classes = ApiConnectorIntTestConfiguration.class,
+    properties = {
+        "bytechef.audit.enabled=true", "bytechef.edition=ee"
+    })
 @Import({
-    ApiConnectorAuditIntTest.ApiConnectorFacadeConfiguration.class, PostgreSQLContainerConfiguration.class
+    ApiConnectorAuditIntTestConfiguration.class, PostgreSQLContainerConfiguration.class
 })
-class ApiConnectorAuditIntTest {
+class ApiConnectorFacadeAuditIntTest {
 
-    private static final long API_CONNECTOR_ID = 7L;
+    private static final String DEFINITIONS_DIRECTORY = "api_connectors/definitions";
+    private static final String SPECIFICATIONS_DIRECTORY = "api_connectors/specifications";
 
     private static final String SPECIFICATION = """
         openapi: 3.0.0
@@ -82,11 +77,11 @@ class ApiConnectorAuditIntTest {
     @Autowired
     private ApiConnectorFacade apiConnectorFacade;
 
-    @MockitoBean
-    private ApiConnectorFileStorage apiConnectorFileStorage;
+    @Autowired
+    private ApiConnectorRepository apiConnectorRepository;
 
-    @MockitoBean
-    private ApiConnectorService apiConnectorService;
+    @Autowired
+    private FileStorageService fileStorageService;
 
     @Autowired
     private PersistenceAuditEventRepository persistenceAuditEventRepository;
@@ -95,86 +90,66 @@ class ApiConnectorAuditIntTest {
     void beforeEach() {
         persistenceAuditEventRepository.deleteAll();
 
-        when(apiConnectorFileStorage.storeApiConnectorDefinition(anyString(), anyString()))
-            .thenReturn(new FileEntry("definition.json", "file:///definition.json"));
-        when(apiConnectorFileStorage.storeApiConnectorSpecification(anyString(), anyString()))
-            .thenReturn(new FileEntry("specification.yaml", "file:///specification.yaml"));
-        when(apiConnectorService.create(any())).thenAnswer(invocation -> {
-            ApiConnector apiConnector = invocation.getArgument(0);
-
-            apiConnector.setId(API_CONNECTOR_ID);
-
-            return apiConnector;
-        });
-        when(apiConnectorService.update(any())).thenAnswer(invocation -> invocation.getArgument(0));
-
         SecurityContext securityContext = SecurityContextHolder.getContext();
 
         securityContext.setAuthentication(
             new UsernamePasswordAuthenticationToken(
-                "admin@localhost.com", "n/a", List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))));
+                "admin@localhost.com", "n/a", List.of(new SimpleGrantedAuthority(AuthorityConstants.ADMIN))));
     }
 
     @AfterEach
     void afterEach() {
         SecurityContextHolder.clearContext();
+
+        apiConnectorRepository.deleteAll();
+        persistenceAuditEventRepository.deleteAll();
+
+        for (String directory : List.of(DEFINITIONS_DIRECTORY, SPECIFICATIONS_DIRECTORY)) {
+            for (FileEntry fileEntry : fileStorageService.getFileEntries(directory)) {
+                fileStorageService.deleteFile(directory, fileEntry);
+            }
+        }
     }
 
     @Test
     void testCreateRecordsTheConnectorIdAndName() {
-        apiConnectorFacade.createApiConnector("pet-store", null, SPECIFICATION);
+        ApiConnector apiConnector = apiConnectorFacade.createApiConnector("pet-store", null, SPECIFICATION);
 
-        PersistentAuditEvent persistentAuditEvent = findSingle();
+        PersistentAuditEvent persistentAuditEvent = findSingleEvent();
 
         assertThat(persistentAuditEvent.getEventType()).isEqualTo(ApiConnectorAuditEvents.API_CONNECTOR_CREATED);
         assertThat(persistentAuditEvent.getPrincipal()).isEqualTo("admin@localhost.com");
         assertThat(persistentAuditEvent.getData())
             .containsEntry("result", "SUCCESS")
-            .containsEntry("apiConnectorId", String.valueOf(API_CONNECTOR_ID))
+            .containsEntry("apiConnectorId", String.valueOf(apiConnector.getId()))
             .containsEntry("name", "pet.store");
     }
 
     @Test
     void testUpdateRecordsTheConnectorIdAndName() {
-        ApiConnector apiConnector = new ApiConnector();
+        ApiConnector apiConnector = apiConnectorFacade.createApiConnector("pet-store", null, SPECIFICATION);
 
-        apiConnector.setId(API_CONNECTOR_ID);
-        apiConnector.setName("pet.store");
+        persistenceAuditEventRepository.deleteAll();
 
-        when(apiConnectorService.getApiConnector(API_CONNECTOR_ID)).thenReturn(apiConnector);
+        apiConnectorFacade.updateApiConnector(apiConnector.getId(), "pet-shop", null, SPECIFICATION, null);
 
-        apiConnectorFacade.updateApiConnector(API_CONNECTOR_ID, "pet-shop", null, SPECIFICATION, null);
-
-        PersistentAuditEvent persistentAuditEvent = findSingle();
+        PersistentAuditEvent persistentAuditEvent = findSingleEvent();
 
         assertThat(persistentAuditEvent.getEventType()).isEqualTo(ApiConnectorAuditEvents.API_CONNECTOR_UPDATED);
         assertThat(persistentAuditEvent.getData())
             .containsEntry("result", "SUCCESS")
-            .containsEntry("apiConnectorId", String.valueOf(API_CONNECTOR_ID))
+            .containsEntry("apiConnectorId", String.valueOf(apiConnector.getId()))
             .containsEntry("name", "pet.shop");
     }
 
-    private PersistentAuditEvent findSingle() {
-        Page<PersistentAuditEvent> page =
-            persistenceAuditEventRepository.findAllFiltered(AuditEventFilter.empty(), PageRequest.of(0, 25));
+    private PersistentAuditEvent findSingleEvent() {
+        Page<PersistentAuditEvent> page = persistenceAuditEventRepository.findAllFiltered(
+            AuditEventFilter.empty(), PageRequest.of(0, 25));
 
         List<PersistentAuditEvent> persistentAuditEvents = page.getContent();
 
         assertThat(persistentAuditEvents).hasSize(1);
 
         return persistentAuditEvents.getFirst();
-    }
-
-    @Configuration
-    static class ApiConnectorFacadeConfiguration {
-
-        @Bean
-        ApiConnectorFacade apiConnectorFacade(
-            ApiConnectorFileStorage apiConnectorFileStorage, ApiConnectorService apiConnectorService) {
-
-            return new ApiConnectorFacadeImpl(
-                null, apiConnectorFileStorage, null, mock(ApiConnectorGenerationJobService.class),
-                apiConnectorService);
-        }
     }
 }

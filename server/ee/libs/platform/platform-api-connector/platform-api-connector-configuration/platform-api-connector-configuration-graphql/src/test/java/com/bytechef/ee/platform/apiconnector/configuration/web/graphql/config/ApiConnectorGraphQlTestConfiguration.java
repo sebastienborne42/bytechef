@@ -7,11 +7,6 @@
 
 package com.bytechef.ee.platform.apiconnector.configuration.web.graphql.config;
 
-import com.bytechef.ee.platform.apiconnector.configuration.facade.ApiConnectorFacade;
-import com.bytechef.ee.platform.apiconnector.configuration.facade.ApiConnectorFacadeImpl;
-import com.bytechef.ee.platform.apiconnector.configuration.service.ApiConnectorGenerationJobService;
-import com.bytechef.ee.platform.apiconnector.configuration.service.ApiConnectorService;
-import com.bytechef.platform.apiconnector.file.storage.ApiConnectorFileStorage;
 import com.bytechef.test.config.graphql.GraphQLScalarTypes;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
@@ -26,16 +21,6 @@ import org.springframework.graphql.execution.RuntimeWiringConfigurer;
 @Configuration
 @ComponentScan("com.bytechef.graphql.error")
 public class ApiConnectorGraphQlTestConfiguration {
-
-    @Bean
-    ApiConnectorFacade apiConnectorFacade(
-        ApiConnectorFileStorage apiConnectorFileStorage,
-        ApiConnectorGenerationJobService apiConnectorGenerationJobService,
-        ApiConnectorService apiConnectorService) {
-
-        return new ApiConnectorFacadeImpl(
-            null, apiConnectorFileStorage, null, apiConnectorGenerationJobService, apiConnectorService);
-    }
 
     @Bean
     RuntimeWiringConfigurer longScalarWiringConfigurer() {

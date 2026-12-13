@@ -7,13 +7,12 @@
 
 package com.bytechef.ee.platform.apiconnector.configuration.config;
 
-import static org.mockito.Mockito.mock;
-
 import com.bytechef.commons.data.jdbc.converter.FileEntryToStringConverter;
 import com.bytechef.commons.data.jdbc.converter.StringToFileEntryConverter;
 import com.bytechef.ee.platform.apiconnector.configuration.facade.ApiConnectorFacadeImpl;
-import com.bytechef.ee.platform.apiconnector.configuration.service.ApiConnectorGenerationJobService;
+import com.bytechef.ee.platform.apiconnector.configuration.service.ApiConnectorGenerationJobServiceImpl;
 import com.bytechef.ee.platform.apiconnector.configuration.service.ApiConnectorServiceImpl;
+import com.bytechef.ee.platform.apiconnector.configuration.service.OpenApiSpecificationGenerator;
 import com.bytechef.file.storage.filesystem.service.FilesystemFileStorageService;
 import com.bytechef.file.storage.service.FileStorageService;
 import com.bytechef.liquibase.config.LiquibaseConfiguration;
@@ -27,11 +26,14 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
+import org.springframework.cache.CacheManager;
+import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.jdbc.repository.config.EnableJdbcAuditing;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import tools.jackson.databind.ObjectMapper;
 
 /**
@@ -41,8 +43,10 @@ import tools.jackson.databind.ObjectMapper;
  */
 @ComponentScan(basePackages = "com.bytechef.jackson.config")
 @EnableAutoConfiguration
+@EnableMethodSecurity
 @Import({
-    ApiConnectorFacadeImpl.class, ApiConnectorServiceImpl.class, LiquibaseConfiguration.class
+    ApiConnectorFacadeImpl.class, ApiConnectorGenerationJobServiceImpl.class, ApiConnectorServiceImpl.class,
+    LiquibaseConfiguration.class, OpenApiSpecificationGenerator.class
 })
 @Configuration
 public class ApiConnectorIntTestConfiguration {
@@ -53,8 +57,8 @@ public class ApiConnectorIntTestConfiguration {
     }
 
     @Bean
-    ApiConnectorGenerationJobService apiConnectorGenerationJobService() {
-        return mock(ApiConnectorGenerationJobService.class);
+    CacheManager cacheManager() {
+        return new ConcurrentMapCacheManager();
     }
 
     @Bean

@@ -8,21 +8,19 @@
 package com.bytechef.ee.platform.apiconnector.configuration.web.graphql;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.when;
 
 import com.bytechef.ee.platform.apiconnector.configuration.domain.ApiConnector;
-import com.bytechef.ee.platform.apiconnector.configuration.service.ApiConnectorGenerationJobService;
-import com.bytechef.ee.platform.apiconnector.configuration.service.ApiConnectorService;
-import com.bytechef.ee.platform.apiconnector.configuration.service.OpenApiSpecificationGenerator;
+import com.bytechef.ee.platform.apiconnector.configuration.dto.ApiConnectorDTO;
+import com.bytechef.ee.platform.apiconnector.configuration.dto.EndpointDefinitionDTO;
+import com.bytechef.ee.platform.apiconnector.configuration.dto.GenerateSpecificationRequestDTO;
+import com.bytechef.ee.platform.apiconnector.configuration.exception.ApiConnectorErrorType;
+import com.bytechef.ee.platform.apiconnector.configuration.facade.ApiConnectorFacade;
 import com.bytechef.ee.platform.apiconnector.configuration.web.graphql.config.ApiConnectorGraphQlTestConfiguration;
-import com.bytechef.file.storage.domain.FileEntry;
-import com.bytechef.platform.apiconnector.file.storage.ApiConnectorFileStorage;
+import com.bytechef.exception.ConfigurationException;
+import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.graphql.test.autoconfigure.GraphQlTest;
@@ -57,29 +55,15 @@ class ApiConnectorGraphQlControllerIntTest {
         """;
 
     @MockitoBean
-    private ApiConnectorFileStorage apiConnectorFileStorage;
-
-    @MockitoBean
-    private ApiConnectorGenerationJobService apiConnectorGenerationJobService;
-
-    @MockitoBean
-    private ApiConnectorService apiConnectorService;
+    private ApiConnectorFacade apiConnectorFacade;
 
     @Autowired
     private GraphQlTester graphQlTester;
 
-    @MockitoBean
-    private OpenApiSpecificationGenerator openApiSpecificationGenerator;
-
     @Test
     void testApiConnectorReturnsTheStoredSpecification() {
-        ApiConnector apiConnector = createApiConnector();
-        FileEntry specification = new FileEntry("specification.yaml", "file:///specification.yaml");
-
-        apiConnector.setSpecification(specification);
-
-        when(apiConnectorService.getApiConnector(1L)).thenReturn(apiConnector);
-        when(apiConnectorFileStorage.readApiConnectorSpecification(specification)).thenReturn(SPECIFICATION);
+        when(apiConnectorFacade.getApiConnector(1L))
+            .thenReturn(new ApiConnectorDTO(createApiConnector("Pet Store"), "{}", SPECIFICATION, List.of()));
 
         graphQlTester
             .document("""
@@ -100,29 +84,9 @@ class ApiConnectorGraphQlControllerIntTest {
     }
 
     @Test
-    void testUpdateApiConnectorRejectsAStaleVersion() {
-        when(apiConnectorService.getApiConnector(1L)).thenReturn(createApiConnector());
-
-        graphQlTester
-            .document("""
-                mutation {
-                    updateApiConnector(id: "1", input: {title: "Pets", version: 2}) {
-                        id
-                    }
-                }
-                """)
-            .execute()
-            .errors()
-            .satisfy(errors -> assertThat(errors).singleElement()
-                .satisfies(ApiConnectorGraphQlControllerIntTest::assertVersionConflict));
-
-        verify(apiConnectorService, never()).update(any());
-    }
-
-    @Test
-    void testUpdateApiConnectorAppliesTheChangeForTheCurrentVersion() {
-        when(apiConnectorService.getApiConnector(1L)).thenReturn(createApiConnector());
-        when(apiConnectorService.update(any())).thenAnswer(invocation -> invocation.getArgument(0));
+    void testUpdateApiConnectorPassesTheLoadedVersion() {
+        when(apiConnectorFacade.updateApiConnector(1L, null, "Pets", null, null, 3))
+            .thenReturn(createApiConnector("Pets"));
 
         graphQlTester
             .document("""
@@ -143,8 +107,28 @@ class ApiConnectorGraphQlControllerIntTest {
     }
 
     @Test
-    void testImportOpenApiSpecificationRejectsAStaleVersion() {
-        when(apiConnectorService.fetchApiConnector("pet.store", 1)).thenReturn(Optional.of(createApiConnector()));
+    void testUpdateApiConnectorReportsAVersionConflict() {
+        when(apiConnectorFacade.updateApiConnector(1L, null, "Pets", null, null, 2))
+            .thenThrow(createVersionConflictException());
+
+        graphQlTester
+            .document("""
+                mutation {
+                    updateApiConnector(id: "1", input: {title: "Pets", version: 2}) {
+                        id
+                    }
+                }
+                """)
+            .execute()
+            .errors()
+            .satisfy(errors -> assertThat(errors).singleElement()
+                .satisfies(ApiConnectorGraphQlControllerIntTest::assertVersionConflict));
+    }
+
+    @Test
+    void testImportOpenApiSpecificationReportsAVersionConflict() {
+        when(apiConnectorFacade.importOpenApiSpecification("pet-store", SPECIFICATION, 2))
+            .thenThrow(createVersionConflictException());
 
         graphQlTester
             .document("""
@@ -161,9 +145,32 @@ class ApiConnectorGraphQlControllerIntTest {
             .errors()
             .satisfy(errors -> assertThat(errors).singleElement()
                 .satisfies(ApiConnectorGraphQlControllerIntTest::assertVersionConflict));
+    }
 
-        verify(apiConnectorService, never()).update(any());
-        verifyNoInteractions(apiConnectorFileStorage);
+    @Test
+    void testGenerateSpecificationReturnsTheFacadeSpecification() {
+        when(apiConnectorFacade.generateSpecification(argThat(ApiConnectorGraphQlControllerIntTest::isPetsRequest)))
+            .thenReturn(SPECIFICATION);
+
+        graphQlTester
+            .document("""
+                mutation {
+                    generateSpecification(
+                        input: {
+                            name: "Pet Store", baseUrl: "https://api.example.com",
+                            endpoints: [
+                                {path: "/pets", httpMethod: GET, operationId: "listPets", parameters: [], responses: []}
+                            ]
+                        }
+                    ) {
+                        specification
+                    }
+                }
+                """)
+            .execute()
+            .path("generateSpecification.specification")
+            .entity(String.class)
+            .isEqualTo(SPECIFICATION);
     }
 
     private static void assertVersionConflict(ResponseError responseError) {
@@ -174,15 +181,32 @@ class ApiConnectorGraphQlControllerIntTest {
             .containsEntry("errorKey", 102);
     }
 
-    private static ApiConnector createApiConnector() {
+    private static ApiConnector createApiConnector(String title) {
         ApiConnector apiConnector = new ApiConnector();
 
         apiConnector.setConnectorVersion(1);
         apiConnector.setId(1L);
         apiConnector.setName("pet.store");
-        apiConnector.setTitle("Pet Store");
+        apiConnector.setTitle(title);
         apiConnector.setVersion(3);
 
         return apiConnector;
+    }
+
+    private static ConfigurationException createVersionConflictException() {
+        return new ConfigurationException(
+            "The API connector was modified by someone else; reload it and reapply the changes",
+            ApiConnectorErrorType.API_CONNECTOR_VERSION_CONFLICT);
+    }
+
+    private static boolean isPetsRequest(GenerateSpecificationRequestDTO generateSpecificationRequestDTO) {
+        if (generateSpecificationRequestDTO == null) {
+            return false;
+        }
+
+        List<EndpointDefinitionDTO> endpoints = generateSpecificationRequestDTO.endpoints();
+
+        return "Pet Store".equals(generateSpecificationRequestDTO.name()) &&
+            "https://api.example.com".equals(generateSpecificationRequestDTO.baseUrl()) && endpoints.size() == 1;
     }
 }

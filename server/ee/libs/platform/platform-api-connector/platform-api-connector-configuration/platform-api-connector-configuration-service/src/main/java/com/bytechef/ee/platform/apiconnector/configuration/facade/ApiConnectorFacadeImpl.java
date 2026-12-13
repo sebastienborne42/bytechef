@@ -15,11 +15,13 @@ import com.bytechef.ee.platform.apiconnector.configuration.domain.ApiConnectorEn
 import com.bytechef.ee.platform.apiconnector.configuration.domain.ApiConnectorEndpoint.HttpMethod;
 import com.bytechef.ee.platform.apiconnector.configuration.domain.ApiConnectorGenerationJob;
 import com.bytechef.ee.platform.apiconnector.configuration.dto.ApiConnectorDTO;
+import com.bytechef.ee.platform.apiconnector.configuration.dto.GenerateSpecificationRequestDTO;
 import com.bytechef.ee.platform.apiconnector.configuration.exception.ApiConnectorErrorType;
 import com.bytechef.ee.platform.apiconnector.configuration.generator.OpenApiGenerator;
 import com.bytechef.ee.platform.apiconnector.configuration.service.ApiConnectorAiService;
 import com.bytechef.ee.platform.apiconnector.configuration.service.ApiConnectorGenerationJobService;
 import com.bytechef.ee.platform.apiconnector.configuration.service.ApiConnectorService;
+import com.bytechef.ee.platform.apiconnector.configuration.service.OpenApiSpecificationGenerator;
 import com.bytechef.exception.ConfigurationException;
 import com.bytechef.file.storage.domain.FileEntry;
 import com.bytechef.platform.annotation.ConditionalOnEEVersion;
@@ -56,9 +58,12 @@ import org.slf4j.LoggerFactory;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -81,6 +86,8 @@ public class ApiConnectorFacadeImpl implements ApiConnectorFacade {
     private final ApiConnectorGenerationJobFacade apiConnectorGenerationJobFacade;
     private final ApiConnectorGenerationJobService apiConnectorGenerationJobService;
     private final ApiConnectorService apiConnectorService;
+    private final OpenApiSpecificationGenerator openApiSpecificationGenerator;
+    private final TransactionTemplate transactionTemplate;
 
     @SuppressFBWarnings("EI")
     public ApiConnectorFacadeImpl(
@@ -88,13 +95,16 @@ public class ApiConnectorFacadeImpl implements ApiConnectorFacade {
         ApiConnectorFileStorage apiConnectorFileStorage,
         @Nullable ApiConnectorGenerationJobFacade apiConnectorGenerationJobFacade,
         ApiConnectorGenerationJobService apiConnectorGenerationJobService,
-        ApiConnectorService apiConnectorService) {
+        ApiConnectorService apiConnectorService, OpenApiSpecificationGenerator openApiSpecificationGenerator,
+        PlatformTransactionManager platformTransactionManager) {
 
         this.apiConnectorAiService = apiConnectorAiService;
         this.apiConnectorFileStorage = apiConnectorFileStorage;
         this.apiConnectorGenerationJobFacade = apiConnectorGenerationJobFacade;
         this.apiConnectorGenerationJobService = apiConnectorGenerationJobService;
         this.apiConnectorService = apiConnectorService;
+        this.openApiSpecificationGenerator = openApiSpecificationGenerator;
+        this.transactionTemplate = new TransactionTemplate(platformTransactionManager);
     }
 
     @Override
@@ -183,6 +193,7 @@ public class ApiConnectorFacadeImpl implements ApiConnectorFacade {
         @AuditData(key = "name", value = "#result?.name")
     })
     @PreAuthorize("hasAuthority(\"" + AuthorityConstants.ADMIN + "\")")
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public ApiConnector generateFromDocumentation(String name, String documentationUrl) {
         if (apiConnectorAiService == null) {
             throw createAiServiceNotConfiguredException();
@@ -190,7 +201,16 @@ public class ApiConnectorFacadeImpl implements ApiConnectorFacade {
 
         String specification = apiConnectorAiService.generateOpenApiSpecification(documentationUrl);
 
-        return importOpenApiSpecification(name, specification, null);
+        ApiConnector apiConnector = transactionTemplate.execute(
+            transactionStatus -> importOpenApiSpecification(name, specification, null));
+
+        return Objects.requireNonNull(apiConnector);
+    }
+
+    @Override
+    @PreAuthorize("hasAuthority(\"" + AuthorityConstants.ADMIN + "\")")
+    public String generateSpecification(GenerateSpecificationRequestDTO generateSpecificationRequestDTO) {
+        return openApiSpecificationGenerator.generate(generateSpecificationRequestDTO);
     }
 
     @Override
