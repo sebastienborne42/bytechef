@@ -11,8 +11,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 import com.agui.core.exception.AGUIException;
+import com.bytechef.ai.agent.OverrideChatClientResolver;
 import com.bytechef.ai.copilot.agent.SliceSpringAIAgent;
-import com.bytechef.ai.mcp.server.spi.McpServerToolCallbackContributor;
 import com.bytechef.automation.configuration.facade.ProjectFacade;
 import com.bytechef.automation.configuration.facade.ProjectWorkflowFacade;
 import com.bytechef.ee.automation.apiplatform.configuration.facade.ApiCollectionFacade;
@@ -28,7 +28,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.tool.ToolCallback;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.core.io.ClassPathResource;
 
 /**
@@ -54,12 +53,12 @@ final class ApiCollectionAgentConfigurationTest {
         SliceSpringAIAgent askAgent = configuration.apiCollectionAskSpringAIAgent(
             mock(ChatMemory.class), mock(ChatModel.class), mock(ApiCollectionFacade.class),
             mock(ProjectWorkflowFacade.class), apiCollectionToolCallbacksFactory, securityContextRehydrator,
-            emptyProvider());
+            mock(OverrideChatClientResolver.class));
 
         SliceSpringAIAgent buildAgent = configuration.apiCollectionBuildSpringAIAgent(
             mock(ChatMemory.class), mock(ChatModel.class), mock(ApiCollectionFacade.class),
             mock(ProjectWorkflowFacade.class), apiCollectionToolCallbacksFactory, securityContextRehydrator,
-            emptyProvider());
+            mock(OverrideChatClientResolver.class));
 
         assertThat(askAgent.getAgentId()).isEqualTo("api_collection_ask");
         assertThat(buildAgent.getAgentId()).isEqualTo("api_collection_build");
@@ -79,20 +78,6 @@ final class ApiCollectionAgentConfigurationTest {
                 securityContextRehydrator, apiCollectionToolCallbacksFactory, getApiCollectionToolCallback));
 
         assertThat(askToolNames).containsExactly("listApiCollections", "getApiCollection");
-    }
-
-    @Test
-    void testMcpContributorLeavesTheListToolToTheViewerContributor() {
-        McpServerToolCallbackContributor contributor = configuration.apiCollectionFlatCrudMcpContributor(
-            apiCollectionToolCallbacksFactory);
-
-        List<ToolCallback> toolCallbacks = contributor.getToolCallbacks();
-
-        assertThat(toolNames(toolCallbacks)).containsExactly("createApiCollection");
-        assertThat(
-            toolCallbacks.getFirst()
-                .getToolDefinition()
-                .inputSchema()).doesNotContain("workspaceId");
     }
 
     @Test
@@ -135,10 +120,5 @@ final class ApiCollectionAgentConfigurationTest {
             .map(toolCallback -> toolCallback.getToolDefinition()
                 .name())
             .toList();
-    }
-
-    @SuppressWarnings("unchecked")
-    private static <T> ObjectProvider<T> emptyProvider() {
-        return mock(ObjectProvider.class);
     }
 }
