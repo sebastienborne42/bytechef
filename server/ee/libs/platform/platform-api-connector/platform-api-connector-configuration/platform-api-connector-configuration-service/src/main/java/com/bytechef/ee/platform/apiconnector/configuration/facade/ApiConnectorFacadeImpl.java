@@ -648,7 +648,7 @@ public class ApiConnectorFacadeImpl implements ApiConnectorFacade {
 
         componentName = componentName.toLowerCase();
 
-        componentName = StringUtils.replaceChars(componentName, "-_", ".");
+        componentName = StringUtils.replaceChars(componentName, "-_", "..");
 
         componentName = StringUtils.replaceChars(componentName, " ", "");
 

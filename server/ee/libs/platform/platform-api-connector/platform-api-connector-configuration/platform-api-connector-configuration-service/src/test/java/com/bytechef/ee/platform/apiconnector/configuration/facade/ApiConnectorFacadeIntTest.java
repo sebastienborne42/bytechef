@@ -205,6 +205,16 @@ class ApiConnectorFacadeIntTest {
 
     @ParameterizedTest
     @ValueSource(strings = {
+        "pet_store", "pet-store"
+    })
+    void testCreateApiConnectorTurnsHyphensAndUnderscoresIntoDots(String name) {
+        ApiConnector apiConnector = apiConnectorFacade.createApiConnector(name, null, SPECIFICATION);
+
+        assertThat(getStoredApiConnector(apiConnector.getId()).getName()).isEqualTo("pet.store");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
         "../../etc/passwd", "a/b", "a\\b", "..", " ", "-lead", "trail-"
     })
     void testCreateApiConnectorRejectsAnUnsafeName(String name) {
