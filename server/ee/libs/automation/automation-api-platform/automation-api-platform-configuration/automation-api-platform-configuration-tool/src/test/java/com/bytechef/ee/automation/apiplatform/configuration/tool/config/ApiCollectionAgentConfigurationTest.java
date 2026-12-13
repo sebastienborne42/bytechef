@@ -14,7 +14,6 @@ import com.agui.core.exception.AGUIException;
 import com.bytechef.ai.copilot.agent.SliceSpringAIAgent;
 import com.bytechef.ai.mcp.server.spi.McpServerToolCallbackContributor;
 import com.bytechef.automation.configuration.facade.ProjectFacade;
-import com.bytechef.automation.configuration.facade.WorkspaceFacade;
 import com.bytechef.ee.automation.apiplatform.configuration.facade.ApiCollectionFacade;
 import com.bytechef.ee.automation.apiplatform.configuration.tool.ApiCollectionToolCallbacksFactory;
 import com.bytechef.platform.ai.tool.RehydrateContextToolCallback;
@@ -22,8 +21,6 @@ import com.bytechef.platform.ai.tool.SecurityContextRehydrator;
 import com.bytechef.test.extension.ObjectMapperSetupExtension;
 import java.lang.reflect.Field;
 import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.ai.chat.memory.ChatMemory;
@@ -76,34 +73,15 @@ final class ApiCollectionAgentConfigurationTest {
     }
 
     @Test
-    void testMcpContributorRegistersBothToolsFlat() {
+    void testMcpContributorLeavesTheListToolToTheViewerContributor() {
         McpServerToolCallbackContributor contributor = configuration.apiCollectionFlatCrudMcpContributor(
-            apiCollectionToolCallbacksFactory, mock(WorkspaceFacade.class));
+            apiCollectionToolCallbacksFactory);
 
-        List<String> toolNames = toolNames(contributor.getToolCallbacks());
+        List<ToolCallback> toolCallbacks = contributor.getToolCallbacks();
 
-        assertThat(toolNames).containsExactlyInAnyOrder("listApiCollections", "createApiCollection");
-    }
-
-    @Test
-    void testMcpContributorOnlyWrapsTheWorkspaceScopedListTool() {
-        McpServerToolCallbackContributor contributor = configuration.apiCollectionFlatCrudMcpContributor(
-            apiCollectionToolCallbacksFactory, mock(WorkspaceFacade.class));
-
-        Map<String, ToolCallback> toolCallbacksByName = contributor.getToolCallbacks()
-            .stream()
-            .collect(
-                Collectors.toMap(
-                    toolCallback -> toolCallback.getToolDefinition()
-                        .name(),
-                    toolCallback -> toolCallback));
-
+        assertThat(toolNames(toolCallbacks)).containsExactly("createApiCollection");
         assertThat(
-            toolCallbacksByName.get("listApiCollections")
-                .getToolDefinition()
-                .inputSchema()).contains("workspaceId");
-        assertThat(
-            toolCallbacksByName.get("createApiCollection")
+            toolCallbacks.getFirst()
                 .getToolDefinition()
                 .inputSchema()).doesNotContain("workspaceId");
     }
