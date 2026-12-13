@@ -19,6 +19,7 @@ import com.bytechef.ee.platform.apiconnector.configuration.service.ApiConnectorG
 import com.bytechef.ee.platform.apiconnector.configuration.service.ApiConnectorService;
 import com.bytechef.ee.platform.apiconnector.configuration.service.OpenApiSpecificationGenerator;
 import com.bytechef.ee.platform.apiconnector.configuration.web.graphql.config.ApiConnectorGraphQlTestConfiguration;
+import com.bytechef.file.storage.domain.FileEntry;
 import com.bytechef.platform.apiconnector.file.storage.ApiConnectorFileStorage;
 import java.util.Map;
 import java.util.Optional;
@@ -69,6 +70,34 @@ class ApiConnectorGraphQlControllerIntTest {
 
     @MockitoBean
     private OpenApiSpecificationGenerator openApiSpecificationGenerator;
+
+    @Test
+    void testApiConnectorReturnsTheStoredSpecification() {
+        ApiConnector apiConnector = createApiConnector();
+        FileEntry specification = new FileEntry("specification.yaml", "file:///specification.yaml");
+
+        apiConnector.setSpecification(specification);
+
+        when(apiConnectorService.getApiConnector(1L)).thenReturn(apiConnector);
+        when(apiConnectorFileStorage.readApiConnectorSpecification(specification)).thenReturn(SPECIFICATION);
+
+        graphQlTester
+            .document("""
+                query {
+                    apiConnector(id: "1") {
+                        name
+                        specification
+                    }
+                }
+                """)
+            .execute()
+            .path("apiConnector.name")
+            .entity(String.class)
+            .isEqualTo("pet.store")
+            .path("apiConnector.specification")
+            .entity(String.class)
+            .isEqualTo(SPECIFICATION);
+    }
 
     @Test
     void testUpdateApiConnectorRejectsAStaleVersion() {

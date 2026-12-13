@@ -18,8 +18,6 @@ import com.bytechef.ee.platform.apiconnector.configuration.dto.ParameterDefiniti
 import com.bytechef.ee.platform.apiconnector.configuration.dto.RequestBodyDefinitionDTO;
 import com.bytechef.ee.platform.apiconnector.configuration.dto.ResponseDefinitionDTO;
 import com.bytechef.ee.platform.apiconnector.configuration.facade.ApiConnectorFacade;
-import com.bytechef.ee.platform.apiconnector.configuration.service.ApiConnectorGenerationJobService;
-import com.bytechef.ee.platform.apiconnector.configuration.service.ApiConnectorService;
 import com.bytechef.ee.platform.apiconnector.configuration.service.OpenApiSpecificationGenerator;
 import com.bytechef.platform.annotation.ConditionalOnEEVersion;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
@@ -42,25 +40,19 @@ import org.springframework.stereotype.Controller;
 public class ApiConnectorGraphQlController {
 
     private final ApiConnectorFacade apiConnectorFacade;
-    private final ApiConnectorGenerationJobService apiConnectorGenerationJobService;
-    private final ApiConnectorService apiConnectorService;
     private final OpenApiSpecificationGenerator openApiSpecificationGenerator;
 
     @SuppressFBWarnings("EI")
     public ApiConnectorGraphQlController(
-        ApiConnectorFacade apiConnectorFacade, ApiConnectorGenerationJobService apiConnectorGenerationJobService,
-        ApiConnectorService apiConnectorService,
-        OpenApiSpecificationGenerator openApiSpecificationGenerator) {
+        ApiConnectorFacade apiConnectorFacade, OpenApiSpecificationGenerator openApiSpecificationGenerator) {
 
         this.apiConnectorFacade = apiConnectorFacade;
-        this.apiConnectorGenerationJobService = apiConnectorGenerationJobService;
-        this.apiConnectorService = apiConnectorService;
         this.openApiSpecificationGenerator = openApiSpecificationGenerator;
     }
 
     @QueryMapping
-    public ApiConnector apiConnector(@Argument long id) {
-        return apiConnectorService.getApiConnector(id);
+    public ApiConnectorDTO apiConnector(@Argument long id) {
+        return apiConnectorFacade.getApiConnector(id);
     }
 
     @QueryMapping
@@ -70,7 +62,7 @@ public class ApiConnectorGraphQlController {
 
     @QueryMapping
     public GenerationJobStatusRecord generationJobStatus(@Argument String jobId) {
-        return apiConnectorGenerationJobService.get(jobId)
+        return apiConnectorFacade.fetchGenerationJob(jobId)
             .map(this::toGenerationJobStatusRecord)
             .orElse(null);
     }

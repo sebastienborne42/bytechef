@@ -172,6 +172,7 @@ public class ApiConnectorFacadeImpl implements ApiConnectorFacade {
     }
 
     @Override
+    @PreAuthorize("hasAuthority(\"" + AuthorityConstants.ADMIN + "\")")
     public Optional<ApiConnectorGenerationJob> fetchGenerationJob(String jobId) {
         return apiConnectorGenerationJobService.get(jobId);
     }
@@ -193,6 +194,7 @@ public class ApiConnectorFacadeImpl implements ApiConnectorFacade {
     }
 
     @Override
+    @PreAuthorize("hasAuthority(\"" + AuthorityConstants.ADMIN + "\")")
     public ApiConnectorDTO getApiConnector(long id) {
         return toApiConnectorDTO(apiConnectorService.getApiConnector(id));
     }
@@ -307,6 +309,7 @@ public class ApiConnectorFacadeImpl implements ApiConnectorFacade {
     }
 
     @Override
+    @PreAuthorize("hasAuthority(\"" + AuthorityConstants.ADMIN + "\")")
     public List<ApiConnectorDTO> getApiConnectors() {
         return apiConnectorService.getApiConnectors()
             .stream()

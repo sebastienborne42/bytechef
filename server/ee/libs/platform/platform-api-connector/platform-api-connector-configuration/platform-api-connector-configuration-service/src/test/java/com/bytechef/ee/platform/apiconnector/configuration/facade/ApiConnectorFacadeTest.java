@@ -19,7 +19,9 @@ import static org.mockito.Mockito.when;
 
 import com.bytechef.commons.util.JsonUtils;
 import com.bytechef.ee.platform.apiconnector.configuration.domain.ApiConnector;
+import com.bytechef.ee.platform.apiconnector.configuration.domain.ApiConnectorEndpoint;
 import com.bytechef.ee.platform.apiconnector.configuration.domain.ApiConnectorGenerationJob;
+import com.bytechef.ee.platform.apiconnector.configuration.dto.ApiConnectorDTO;
 import com.bytechef.ee.platform.apiconnector.configuration.service.ApiConnectorAiService;
 import com.bytechef.ee.platform.apiconnector.configuration.service.ApiConnectorGenerationJobService;
 import com.bytechef.ee.platform.apiconnector.configuration.service.ApiConnectorService;
@@ -451,6 +453,44 @@ class ApiConnectorFacadeTest {
         verifyNoInteractions(
             apiConnectorService, apiConnectorGenerationJobFacade, apiConnectorGenerationJobService,
             apiConnectorAiService);
+    }
+
+    @Test
+    void testReadsAllowAnAdmin() {
+        ApiConnector apiConnector = createApiConnector(1L);
+        ApiConnectorGenerationJob apiConnectorGenerationJob = new ApiConnectorGenerationJob();
+
+        apiConnectorGenerationJob.setId("job-1");
+
+        when(apiConnectorService.getApiConnector(1L)).thenReturn(apiConnector);
+        when(apiConnectorService.getApiConnectors()).thenReturn(List.of(apiConnector));
+        when(apiConnectorFileStorage.readApiConnectorDefinition(oldDefinition)).thenReturn("{}");
+        when(apiConnectorFileStorage.readApiConnectorSpecification(oldSpecification)).thenReturn(SPECIFICATION);
+        when(apiConnectorGenerationJobService.get("job-1")).thenReturn(Optional.of(apiConnectorGenerationJob));
+
+        ApiConnectorDTO apiConnectorDTO = apiConnectorFacade.getApiConnector(1L);
+
+        assertThat(apiConnectorDTO.name()).isEqualTo("pet.store");
+        assertThat(apiConnectorDTO.specification()).isEqualTo(SPECIFICATION);
+        assertThat(apiConnectorDTO.endpoints()).extracting(ApiConnectorEndpoint::getName)
+            .containsExactly("listPets");
+        assertThat(apiConnectorFacade.getApiConnectors()).extracting(ApiConnectorDTO::id)
+            .containsExactly(1L);
+        assertThat(apiConnectorFacade.fetchGenerationJob("job-1")).containsSame(apiConnectorGenerationJob);
+    }
+
+    @Test
+    void testReadsRejectANonAdmin() {
+        authenticate("ROLE_USER");
+
+        assertThatThrownBy(() -> apiConnectorFacade.getApiConnectors())
+            .isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> apiConnectorFacade.getApiConnector(1L))
+            .isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> apiConnectorFacade.fetchGenerationJob("job-1"))
+            .isInstanceOf(AccessDeniedException.class);
+
+        verifyNoInteractions(apiConnectorService, apiConnectorGenerationJobService, apiConnectorFileStorage);
     }
 
     private static void authenticate(String authority) {
