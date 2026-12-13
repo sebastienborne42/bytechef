@@ -59,7 +59,7 @@ Authorization: Bearer <your-workspace-api-key>
 A workspace API key belongs to one workspace and one environment, and so does every call made with it. Create one key per environment; for an agent that builds and tests workflows, that is one Development key.
 
 - The tools act with your own permissions in that workspace. A tool you have no permission for fails, exactly as the same action fails in the UI. This holds for an admin's own workspace key too: it does not carry tenant administration rights.
-- Tools that only an admin can use, such as the code workflow and custom component tools, are not listed for the key and cannot be called with it.
+- Tools that only an admin can use, such as the API connector, code workflow and custom component tools, are not listed for the key and cannot be called with it.
 - A tool that names another workspace, or an object that belongs to another workspace, is refused. `listWorkspaces` returns only the key's workspace.
 - Tools that take an `environment` argument default to the key's environment. Naming another environment is refused.
 - To state the environment explicitly, add an `X-ENVIRONMENT` header (`DEVELOPMENT`, `STAGING` or `PRODUCTION`). It must match the key's environment, or the request is rejected with `401`.
@@ -278,7 +278,7 @@ An [AI Agent](/platform/automation/build/ai-agents) is a chat-first automation t
 
 ### API connectors (Enterprise Edition)
 
-An [API connector](/platform/settings/components/api-connectors) is a component built from an OpenAPI specification. Creating and changing connectors needs a tenant admin.
+An [API connector](/platform/settings/components/api-connectors) is a component built from an OpenAPI specification. These tools need a tenant admin.
 
 | Tool | Description |
 |---|---|
