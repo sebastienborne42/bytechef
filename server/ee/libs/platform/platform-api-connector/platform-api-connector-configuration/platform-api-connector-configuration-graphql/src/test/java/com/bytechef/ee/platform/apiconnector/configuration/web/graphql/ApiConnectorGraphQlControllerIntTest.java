@@ -158,9 +158,7 @@ class ApiConnectorGraphQlControllerIntTest {
                     generateSpecification(
                         input: {
                             name: "Pet Store", baseUrl: "https://api.example.com",
-                            endpoints: [
-                                {path: "/pets", httpMethod: GET, operationId: "listPets", parameters: [], responses: []}
-                            ]
+                            endpoints: [{path: "/pets", httpMethod: GET, operationId: "listPets"}]
                         }
                     ) {
                         specification

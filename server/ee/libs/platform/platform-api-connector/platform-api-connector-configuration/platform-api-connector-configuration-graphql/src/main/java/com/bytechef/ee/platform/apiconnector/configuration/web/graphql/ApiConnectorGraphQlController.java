@@ -21,6 +21,7 @@ import com.bytechef.ee.platform.apiconnector.configuration.facade.ApiConnectorFa
 import com.bytechef.platform.annotation.ConditionalOnEEVersion;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import java.util.List;
+import java.util.Objects;
 import org.springframework.graphql.data.method.annotation.Argument;
 import org.springframework.graphql.data.method.annotation.MutationMapping;
 import org.springframework.graphql.data.method.annotation.QueryMapping;
@@ -145,9 +146,11 @@ public class ApiConnectorGraphQlController {
     }
 
     private EndpointDefinitionDTO toDTO(EndpointDefinitionInput input) {
-        List<ParameterDefinitionDTO> parameters = CollectionUtils.map(input.parameters(), this::toDTO);
+        List<ParameterDefinitionDTO> parameters = CollectionUtils.map(
+            Objects.requireNonNullElse(input.parameters(), List.of()), this::toDTO);
         RequestBodyDefinitionDTO requestBody = input.requestBody() != null ? toDTO(input.requestBody()) : null;
-        List<ResponseDefinitionDTO> responses = CollectionUtils.map(input.responses(), this::toDTO);
+        List<ResponseDefinitionDTO> responses = CollectionUtils.map(
+            Objects.requireNonNullElse(input.responses(), List.of()), this::toDTO);
 
         return new EndpointDefinitionDTO(
             input.path(),
