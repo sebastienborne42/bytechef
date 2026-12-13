@@ -31,24 +31,31 @@ public class OpenApiGenerator {
         "/libs/definition-api-1.0.jar"
     };
 
-    public static Path generate(String componentName, Path openApiSpecificationPath) throws Exception {
+    public static String generate(String componentName, Path openApiSpecificationPath) throws Exception {
         Path jarsDir = Files.createTempDirectory("jars");
-        Path outputPath = Files.createTempDirectory("open_api_output");
-
-        for (String lib : LIBS) {
-            extractJarFromResource(lib, jarsDir);
-        }
 
         try {
-            ComponentInitOpenApiGenerator generator = new ComponentInitOpenApiGenerator(
-                "com.bytechef.component", componentName, 1, true, openApiSpecificationPath.toString(),
-                outputPath.toString(), jarsDir.toString());
+            Path outputPath = Files.createTempDirectory("open_api_output");
 
-            generator.generate();
+            try {
+                for (String lib : LIBS) {
+                    extractJarFromResource(lib, jarsDir);
+                }
 
-            return outputPath.resolve(componentName)
-                .resolve("src/test/resources/definition")
-                .resolve(componentName + "_v1.json");
+                ComponentInitOpenApiGenerator generator = new ComponentInitOpenApiGenerator(
+                    "com.bytechef.component", componentName, 1, true, openApiSpecificationPath.toString(),
+                    outputPath.toString(), jarsDir.toString());
+
+                generator.generate();
+
+                Path definitionPath = outputPath.resolve(componentName)
+                    .resolve("src/test/resources/definition")
+                    .resolve(componentName + "_v1.json");
+
+                return Files.readString(definitionPath);
+            } finally {
+                deleteDirectoryRecursively(outputPath.toFile());
+            }
         } finally {
             deleteDirectoryRecursively(jarsDir.toFile());
         }
