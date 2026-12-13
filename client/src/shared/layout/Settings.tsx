@@ -1,3 +1,4 @@
+import {useIsTenantAdmin} from '@/shared/hooks/useIsTenantAdmin';
 import Header from '@/shared/layout/Header';
 import LayoutContainer from '@/shared/layout/LayoutContainer';
 import {LeftSidebarNav, LeftSidebarNavItem} from '@/shared/layout/LeftSidebarNav';
@@ -47,6 +48,7 @@ const Settings = ({sidebarNavItems, title = 'Settings'}: SettingsProps) => {
     const edition = useApplicationInfoStore((state) => state.application?.edition);
     const aiHubEnabled = useApplicationInfoStore((state) => state.ai.hub.enabled);
     const isFeatureFlagEnabled = useFeatureFlagsStore();
+    const isTenantAdmin = useIsTenantAdmin();
 
     const location = useLocation();
 
@@ -54,7 +56,7 @@ const Settings = ({sidebarNavItems, title = 'Settings'}: SettingsProps) => {
         const pageKey = getSettingsPageKey(navItem.href);
 
         if (pageKey === 'api-connectors') {
-            return isFeatureFlagEnabled('ff-207');
+            return isTenantAdmin && isFeatureFlagEnabled('ff-207');
         }
 
         if (pageKey === 'git-configuration') {

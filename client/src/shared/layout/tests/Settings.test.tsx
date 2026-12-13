@@ -9,6 +9,11 @@ const hoisted = vi.hoisted(() => ({
     aiHubEnabled: false,
     edition: 'EE' as 'CE' | 'EE',
     enabledFeatureFlags: [] as string[],
+    isTenantAdmin: true,
+}));
+
+vi.mock('@/shared/hooks/useIsTenantAdmin', () => ({
+    useIsTenantAdmin: () => hoisted.isTenantAdmin,
 }));
 
 vi.mock('@/shared/layout/Header', () => ({
@@ -53,6 +58,7 @@ describe('Settings', () => {
         hoisted.aiHubEnabled = false;
         hoisted.edition = 'EE';
         hoisted.enabledFeatureFlags = [];
+        hoisted.isTenantAdmin = true;
     });
 
     it('hides a section heading when every item below it is hidden by a feature flag', () => {
@@ -188,6 +194,20 @@ describe('Settings', () => {
 
         expect(screen.queryByText('API Connectors')).not.toBeInTheDocument();
         expect(screen.queryByText('Identity Providers')).not.toBeInTheDocument();
+    });
+
+    it('hides API Connectors from a user who is not a tenant admin', () => {
+        hoisted.enabledFeatureFlags = ['ff-207'];
+        hoisted.isTenantAdmin = false;
+
+        renderSettings([
+            {href: '/settings/users', title: 'Users'},
+            {href: '/settings/api-connectors', title: 'API Connectors'},
+            {href: '/settings/api-connectors2', title: 'API Connectors'},
+        ]);
+
+        expect(screen.queryByText('API Connectors')).not.toBeInTheDocument();
+        expect(screen.getByText('Users')).toBeInTheDocument();
     });
 
     it('shows Custom Components and Admin API Keys with no feature flag on', () => {
