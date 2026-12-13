@@ -13,9 +13,11 @@ import com.bytechef.ai.agent.OverrideChatClientResolver;
 import com.bytechef.ai.copilot.agent.SliceSpringAIAgent;
 import com.bytechef.ai.mcp.server.spi.McpServerToolCallbackContributor;
 import com.bytechef.automation.configuration.facade.ProjectFacade;
+import com.bytechef.automation.configuration.facade.ProjectWorkflowFacade;
 import com.bytechef.ee.automation.apiplatform.configuration.facade.ApiCollectionFacade;
 import com.bytechef.ee.automation.apiplatform.configuration.tool.ApiCollectionAgentType;
 import com.bytechef.ee.automation.apiplatform.configuration.tool.ApiCollectionToolCallbacksFactory;
+import com.bytechef.ee.automation.apiplatform.configuration.tool.GetApiCollectionToolCallback;
 import com.bytechef.platform.ai.tool.RehydrateContextToolCallback;
 import com.bytechef.platform.ai.tool.SecurityContextRehydrator;
 import java.io.IOException;
@@ -66,7 +68,8 @@ public class ApiCollectionAgentConfiguration {
     @Bean
     @ConditionalOnBean(ApiCollectionFacade.class)
     SliceSpringAIAgent apiCollectionAskSpringAIAgent(
-        ChatMemory chatMemory, ChatModel chatModel,
+        ChatMemory chatMemory, ChatModel chatModel, ApiCollectionFacade apiCollectionFacade,
+        ProjectWorkflowFacade projectWorkflowFacade,
         ApiCollectionToolCallbacksFactory apiCollectionToolCallbacksFactory,
         SecurityContextRehydrator securityContextRehydrator,
         ObjectProvider<OverrideChatClientResolver> overrideChatClientResolverProvider)
@@ -78,7 +81,10 @@ public class ApiCollectionAgentConfiguration {
             .chatModel(chatModel)
             .systemMessage(readPrompt(promptApiCollectionAskResource))
             .state(state)
-            .toolCallbacks(askToolCallbacks(securityContextRehydrator, apiCollectionToolCallbacksFactory))
+            .toolCallbacks(
+                askToolCallbacks(
+                    securityContextRehydrator, apiCollectionToolCallbacksFactory,
+                    new GetApiCollectionToolCallback(apiCollectionFacade, projectWorkflowFacade)))
             .overrideChatClientResolver(overrideChatClientResolverProvider.getIfAvailable())
             .build();
     }
@@ -86,7 +92,8 @@ public class ApiCollectionAgentConfiguration {
     @Bean
     @ConditionalOnBean(ApiCollectionFacade.class)
     SliceSpringAIAgent apiCollectionBuildSpringAIAgent(
-        ChatMemory chatMemory, ChatModel chatModel,
+        ChatMemory chatMemory, ChatModel chatModel, ApiCollectionFacade apiCollectionFacade,
+        ProjectWorkflowFacade projectWorkflowFacade,
         ApiCollectionToolCallbacksFactory apiCollectionToolCallbacksFactory,
         SecurityContextRehydrator securityContextRehydrator,
         ObjectProvider<OverrideChatClientResolver> overrideChatClientResolverProvider)
@@ -98,23 +105,36 @@ public class ApiCollectionAgentConfiguration {
             .chatModel(chatModel)
             .systemMessage(readPrompt(promptApiCollectionBuildResource))
             .state(state)
-            .toolCallbacks(buildToolCallbacks(securityContextRehydrator, apiCollectionToolCallbacksFactory))
+            .toolCallbacks(
+                buildToolCallbacks(
+                    securityContextRehydrator, apiCollectionToolCallbacksFactory,
+                    new GetApiCollectionToolCallback(apiCollectionFacade, projectWorkflowFacade)))
             .overrideChatClientResolver(overrideChatClientResolverProvider.getIfAvailable())
             .build();
     }
 
     List<ToolCallback> askToolCallbacks(
         SecurityContextRehydrator securityContextRehydrator,
-        ApiCollectionToolCallbacksFactory apiCollectionToolCallbacksFactory) {
+        ApiCollectionToolCallbacksFactory apiCollectionToolCallbacksFactory,
+        GetApiCollectionToolCallback getApiCollectionToolCallback) {
 
-        return wrapToolCallbacks(securityContextRehydrator, apiCollectionToolCallbacksFactory.readToolCallbacks());
+        List<ToolCallback> toolCallbacks = new ArrayList<>(apiCollectionToolCallbacksFactory.readToolCallbacks());
+
+        toolCallbacks.add(getApiCollectionToolCallback);
+
+        return wrapToolCallbacks(securityContextRehydrator, toolCallbacks);
     }
 
     List<ToolCallback> buildToolCallbacks(
         SecurityContextRehydrator securityContextRehydrator,
-        ApiCollectionToolCallbacksFactory apiCollectionToolCallbacksFactory) {
+        ApiCollectionToolCallbacksFactory apiCollectionToolCallbacksFactory,
+        GetApiCollectionToolCallback getApiCollectionToolCallback) {
 
-        return wrapToolCallbacks(securityContextRehydrator, apiCollectionToolCallbacksFactory.writeToolCallbacks());
+        List<ToolCallback> toolCallbacks = new ArrayList<>(apiCollectionToolCallbacksFactory.writeToolCallbacks());
+
+        toolCallbacks.add(getApiCollectionToolCallback);
+
+        return wrapToolCallbacks(securityContextRehydrator, toolCallbacks);
     }
 
     private List<ToolCallback> wrapToolCallbacks(
